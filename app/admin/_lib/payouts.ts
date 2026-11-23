@@ -1,12 +1,51 @@
-export type PayoutStatus = "pending" | "paid" | "rejected";
+export type PayoutStatus =
+  | "pending"
+  | "sent"
+  | "paid"
+  | "delivery_failed"
+  | "in_review"
+  | "blocked"
+  | "rejected";
 
-export const payoutStatusMeta: Record<PayoutStatus, { label: string; color: string }> = {
-  pending: { label: "Waiting to be paid", color: "#f59e0b" },
-  paid: { label: "Paid", color: "#22c55e" },
-  rejected: { label: "Rejected", color: "#ef4444" },
+export const payoutStatusMeta: Record<PayoutStatus, { label: string; color: string; hint: string }> = {
+  pending: {
+    label: "Queued",
+    color: "#f59e0b",
+    hint: "Not yet accepted by Tremendous. Retried every 15 minutes.",
+  },
+  sent: {
+    label: "Sent",
+    color: "#38bdf8",
+    hint: "Paid from the Tremendous balance; the email is on its way.",
+  },
+  paid: {
+    label: "Delivered",
+    color: "#22c55e",
+    hint: "The email reached them. They choose how to take the money.",
+  },
+  delivery_failed: {
+    label: "Email bounced",
+    color: "#f97316",
+    hint: "Resend it, to a new address if needed, or cancel to return the points.",
+  },
+  in_review: {
+    label: "Fraud review",
+    color: "#a855f7",
+    hint: "Held by Tremendous's fraud review. Decide in the Tremendous dashboard.",
+  },
+  blocked: {
+    label: "Blocked",
+    color: "#ef4444",
+    hint: "Blocked by fraud review and refunded to Kasala. The points stay out unless you return them.",
+  },
+  rejected: {
+    label: "Cancelled",
+    color: "#94a3b8",
+    hint: "Cancelled; the points went back to their earnings.",
+  },
 };
 
-/** One cash-out request from the mobile app. */
+/** One cash-out request from the mobile app, paid through Tremendous. */
 export type Payout = {
   id: string;
   /** Null when the account has since been erased. */
@@ -15,26 +54,31 @@ export type Payout = {
   userEmail: string | null;
   userPhone: string | null;
   userSuspended: boolean;
+  /** Points cashed out. */
   coins: number;
-  /** Money value of one coin when the request was made. */
+  /** Money value of one point when the request was made. */
   coinValue: number;
   /** coins × coinValue. */
   amount: number;
   currency: string;
-  bankName: string;
-  accountNumber: string;
-  accountName: string;
-  /**
-   * True once staff have checked this bank account belongs to the person.
-   * A request can't be marked paid until then.
-   */
-  accountVerified: boolean;
+  /** Name (from the identity check) and email the payout was sent to. */
+  recipientName: string | null;
+  recipientEmail: string | null;
   status: PayoutStatus;
-  /** Bank transfer reference, set when paid. */
-  reference: string | null;
-  /** Why it was rejected. */
+  /** "tremendous", or "manual" for bank transfers from before Tremendous. */
+  provider: string;
+  orderId: string | null;
+  rewardId: string | null;
+  /** Why delivery failed (e.g. invalid_email). */
+  failureReason: string | null;
+  /** Last error from Tremendous while queued. */
+  lastError: string | null;
+  attempts: number;
+  /** Why it was cancelled. */
   reason: string | null;
   createdAt: string;
+  sentAt: string | null;
+  deliveredAt: string | null;
   decidedAt: string | null;
 };
 
@@ -100,7 +144,13 @@ export function formatMoney(amount: number, currency: string): string {
 
 /** Database errors, in words. */
 export const PAYOUT_ERRORS: Record<string, string> = {
-  staff_only: "Your account can't do this.",
-  not_pending: "This request has already been paid or rejected.",
-  account_not_verified: "Check and verify the bank account before marking this paid.",
+  admins_only: "Only admins can handle payouts.",
+  not_found: "That request no longer exists. Reload the page.",
+  not_pending: "It's no longer queued. Reload the page.",
+  not_bounced: "Only a payout whose email bounced can be resent.",
+  not_cancellable:
+    "This payout can't be cancelled here: it has been sent, delivered, or is under Tremendous fraud review.",
+  already_sent:
+    "Tremendous already has this payout, so it can't be cancelled. Use Retry to sync it instead.",
+  tremendous: "Tremendous refused that",
 };

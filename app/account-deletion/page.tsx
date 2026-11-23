@@ -51,6 +51,10 @@ export default function AccountDeletionPage() {
               <li>Alert preferences and devices linked to your account</li>
               <li>Your comments, likes and feedback on reports</li>
               <li>
+                Your identity check: the details we kept, and your ID photos and
+                selfie held by our verification partner, Didit
+              </li>
+              <li>
                 Any Kasala Coins and earnings left in your wallet (withdraw your
                 earnings before you delete)
               </li>

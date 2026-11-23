@@ -46,7 +46,8 @@ export default function TermsPage() {
             <p className="font-semibold">What&rsquo;s new in this version</p>
             <Bullets items={[
               "Kasala Pro, a paid subscription (section 8)",
-              "Kasala Coins, gifts and earnings: coins buy gifts, gifts you receive become earnings, and earnings can be withdrawn with Kasala Pro (section 9)",
+              "Kasala Coins, gifts and earnings: coins buy gifts, gifts you receive become earnings, and earnings can be withdrawn with Kasala Pro through our payout partner, Tremendous (section 9)",
+              "Identity verification with our partner Didit, needed for Kasala Pro and withdrawals (section 8.4)",
               "The confirmation you give on every report, and instant verification for Pro members (sections 7.3–7.4)",
               "Comments, likes and reporting comments (section 5)",
               "Missing-person broadcasts and sightings (section 10)",
@@ -187,6 +188,7 @@ export default function TermsPage() {
               "Post content that is unlawful, defamatory, hateful, abusive, obscene, or discriminatory",
               "Share personal information about others without their consent (including names, addresses, phone numbers or photographs)",
               "Impersonate any person or organisation, or misrepresent your connection to them",
+              "Use someone else's identity document or face, or a forged or altered document, in an identity check, or help someone else pass one",
               "Use Kasala Coins, gifts, earnings or referrals for fraud, money laundering, or to move value between accounts you control",
               "Advertise anything unlawful, misleading, or listed as not allowed in section 12",
               "Track or monitor another person through family location sharing without their knowledge and agreement",
@@ -227,15 +229,16 @@ export default function TermsPage() {
             <SubHeading>7.3 Your confirmation on every report</SubHeading>
             <p>
               Before you send a report, the App asks you to confirm that the incident is real and
-              happening in your area right now. By ticking that box you take responsibility for
-              that statement, and we keep a record that you gave it. Photos you add must be taken
-              by you at the scene.
+              happening in your area right now. A report can&rsquo;t be sent without it. By ticking
+              that box you take responsibility for that statement, and we keep a record that you
+              gave it. Photos you add must be taken with your camera at the scene.
             </p>
 
             <SubHeading>7.4 Instant verification (Kasala Pro)</SubHeading>
             <p>
-              Kasala Pro members&rsquo; reports are verified straight away, without waiting for
-              others to confirm them, because of the confirmation in section 7.3. If three of your
+              Reports from Kasala Pro members who have verified their identity (section 8.4) are
+              verified straight away, without waiting for others to confirm them, because of the
+              confirmation in section 7.3. If three of your
               instantly verified
               reports are marked as false alarms, instant verification is switched off for your
               account until our team restores it. Knowingly false reports may also lead to
@@ -271,8 +274,24 @@ export default function TermsPage() {
             <SubHeading>8.3 Pro given by Kasala</SubHeading>
             <p>
               We may give Pro for a set number of days, for example as a thank-you. Gifted Pro
-              ends on its own, never charges you, and has no cash value.
+              ends on its own, never charges you, and has no cash value. It needs the identity
+              check in section 8.4 like paid Pro.
             </p>
+
+            <SubHeading>8.4 Identity verification</SubHeading>
+            <p>
+              Pro members are trusted reporters, so Pro features (paid or given by Kasala) and
+              withdrawals need a one-time identity check. It is carried out by our verification
+              partner, Didit:
+            </p>
+            <Bullets items={[
+              "You photograph a valid ID document (for example a national ID card, passport, driver's licence or voter's card) and take a selfie. Didit checks the document and compares your face with its photo",
+              "You must be 18 or older, and the document and face must be your own",
+              "If you subscribe before verifying, Pro stays locked until the check is approved. Your subscription is still active and billed by Apple or Google; cancel it there if you don't want to verify. Refunds follow section 8.2",
+              "If a check is declined you can try again. We may refuse or withdraw Pro, or hold withdrawals, if we reasonably believe a check was passed dishonestly",
+              "Subscribers from before 21 November 2026 keep their Pro features without verifying, but need the check for the Pro badge, instant verification and withdrawals",
+              "How your identity data is handled, and how long it is kept, is set out in section 2.6 of our Privacy Policy",
+            ]} />
           </Section>
 
           <Section title="9. Kasala Coins, Gifts and Earnings">
@@ -309,16 +328,19 @@ export default function TermsPage() {
 
             <SubHeading>9.5 Withdrawing earnings</SubHeading>
             <p>
-              Kasala Pro members can withdraw their earnings to a bank account in their own name,
-              subject to these conditions:
+              Kasala Pro members can withdraw their earnings. Payouts are sent by Tremendous, our
+              payout partner, subject to these conditions:
             </p>
             <Bullets items={[
               "Withdrawing needs an active Kasala Pro subscription. Earnings stay in your account if your Pro ends, and you can withdraw them once you have Pro again",
               "Earnings must be held for a waiting period (currently 14 days) before they can be withdrawn",
               "There is a minimum withdrawal (currently 20 points)",
-              "We pay out at the point value we set, in the currency we set (currently Nigerian naira). While a value is marked as an estimate in the App, the amount you receive may differ; you'll see the final amount before we pay",
-              "Before your first payout, we check that the bank account name matches you, and we may ask for proof of identity",
-              "Payouts are made by hand and may take several working days. We may turn down or delay a withdrawal we reasonably suspect is fraudulent or unlawful; if we turn it down, the points go back to your earnings unless section 9.6 applies",
+              "You must have completed the identity check in the App. The payout is made out in the name from that check",
+              "We pay out at the point value we set, in the currency we set (currently Nigerian naira). You see the amount before you confirm",
+              "Tremendous emails a link to the email address on your Kasala account. You choose how to receive the money from the options Tremendous offers in your country (for example a bank transfer or a prepaid card). Tremendous's own terms apply to that choice, and it may convert the amount into another currency at its rate",
+              "Payouts are usually sent within minutes. If Tremendous can't take one straight away, we try again automatically",
+              "We or Tremendous may hold, review, or turn down a payout we reasonably suspect is fraudulent or unlawful. If the email can't be delivered, we may resend it, including to another address you give us, or cancel it. When a payout is cancelled before you receive it, the points go back to your earnings unless section 9.6 applies",
+              "Payout links can expire. Once a payout has been sent, it's your responsibility to collect it",
               "You are responsible for any tax due on what you receive",
             ]} />
 
@@ -439,7 +461,8 @@ export default function TermsPage() {
               Your use of the App is governed by our{" "}
               <Link href="/privacy" className="underline hover:text-fg-muted">Privacy Policy</Link>,
               which is part of these Terms. It explains how we collect, use, share, and protect
-              your personal data, and your rights under the Nigeria Data Protection Act 2023, GDPR
+              your personal data, including the identity checks in section 8.4, which use
+              biometric data, and your rights under the Nigeria Data Protection Act 2023, GDPR
               (EU), UK GDPR and CCPA (California).
             </p>
           </Section>

@@ -5,48 +5,63 @@ import { createSessionClient } from "@/app/lib/supabase/session";
 import { getCurrentAdmin } from "../_lib/admin";
 import { PAYOUT_ERRORS } from "../_lib/payouts";
 
-export type PayoutResult = { ok: true } | { error: string };
+export type PayoutResult = { ok: true; status?: string } | { error: string };
 
 /**
- * These go through the signed-in admin's own session, not the service role: the
- * database functions check who is calling, and do the bookkeeping (returning
- * coins on a rejection) in one transaction.
+ * Payout actions run in the tremendous-payout Edge Function, which holds the
+ * Tremendous API key. It's called with the signed-in admin's own session and
+ * checks their role itself.
  */
-async function call(fn: string, args: Record<string, string>): Promise<PayoutResult> {
+async function call(body: Record<string, string>): Promise<PayoutResult> {
   const admin = await getCurrentAdmin();
-  if (admin?.role !== "admin") return { error: "Only admins can handle payouts." };
+  if (admin?.role !== "admin") return { error: PAYOUT_ERRORS.admins_only };
 
   const session = await createSessionClient();
-  const { error } = await session.rpc(fn, args);
-  if (error) {
-    const known = Object.keys(PAYOUT_ERRORS).find((k) => error.message.includes(k));
-    return { error: known ? PAYOUT_ERRORS[known] : `That didn't go through: ${error.message}` };
+  const {
+    data: { session: current },
+  } = await session.auth.getSession();
+  if (!current?.access_token) return { error: "You're not signed in." };
+
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/tremendous-payout`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${current.access_token}`,
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string; status?: string };
+  if (!res.ok) {
+    const known = data.error ? PAYOUT_ERRORS[data.error] : undefined;
+    if (data.error === "tremendous") return { error: `${known}: ${data.message ?? "unknown error"}` };
+    return { error: known ?? data.error ?? `That didn't go through (HTTP ${res.status}).` };
   }
   revalidatePath("/admin/payouts");
   revalidatePath("/admin", "layout");
-  return { ok: true };
+  return { ok: true, status: data.status };
 }
 
-/** Records that the bank transfer was sent. It does not send any money itself. */
-export async function markPayoutPaid(id: string, reference: string): Promise<PayoutResult> {
-  const ref = reference.trim();
+/** Tries a queued payout again now, instead of waiting for the 15-minute retry. */
+export async function retryPayout(id: string): Promise<PayoutResult> {
   if (!id) return { error: "No request specified." };
-  if (ref.length < 3) return { error: "Enter the bank transfer reference." };
-  if (ref.length > 120) return { error: "That reference is too long." };
-  return call("mark_withdrawal_paid", { p_id: id, p_reference: ref });
+  return call({ action: "retry", withdrawal_id: id });
 }
 
-/** Rejects a request and returns the coins to the person's wallet. */
-export async function rejectPayout(id: string, reason: string): Promise<PayoutResult> {
+/** Resends a bounced payout email, optionally to a new address. */
+export async function resendPayout(id: string, email: string): Promise<PayoutResult> {
+  const to = email.trim();
+  if (!id) return { error: "No request specified." };
+  if (to && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { error: "That email doesn't look right." };
+  return call({ action: "resend", withdrawal_id: id, ...(to ? { email: to } : {}) });
+}
+
+/** Cancels a payout that hasn't reached the person and returns their points. */
+export async function cancelPayout(id: string, reason: string): Promise<PayoutResult> {
   const why = reason.trim();
   if (!id) return { error: "No request specified." };
   if (why.length < 3) return { error: "Add a reason so the person knows why." };
   if (why.length > 300) return { error: "Keep the reason under 300 characters." };
-  return call("reject_withdrawal", { p_id: id, p_reason: why });
-}
-
-/** Confirms the bank account name was checked against the person. */
-export async function verifyPayoutAccount(userId: string): Promise<PayoutResult> {
-  if (!userId) return { error: "No account specified." };
-  return call("verify_payout_account", { p_user_id: userId });
+  return call({ action: "cancel", withdrawal_id: id, reason: why });
 }

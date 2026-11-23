@@ -50,6 +50,8 @@ export default function PrivacyPage() {
               "Reports you file show your display name and photo, unless you signed up as an anonymous reporter. Your phone number and email are never shown to other users",
               "We never sell your data, and advertisers never receive it",
               "Payments go through Apple or Google. We never see your card details",
+              "Kasala Pro and withdrawals need an ID and selfie check by our partner Didit. We keep only your name, date of birth and document details, never the photos",
+              "Withdrawals are paid by our payout partner Tremendous. We don't collect your bank details",
               "You can download your data or delete your account in the App at any time",
             ]} />
           </div>
@@ -116,7 +118,23 @@ export default function PrivacyPage() {
               "Kasala Pro: your plan, whether you're in a free trial, and when it renews or ends",
               "Coin purchases: the product, store and transaction reference. Apple or Google handle payment; we never receive your card details",
               "Your coin and earnings balances and history: purchases, the gifts you send and receive (which gift, for which report, and when), earnings, withdrawals and refunds",
-              "For withdrawals: your bank name, account number and account name, the payouts we make, and any identity documents you send us to verify that the account is yours",
+              "For withdrawals: the payouts we make (amount, date and status), and the name and email address we send to our payout partner Tremendous so it can pay you. We don't collect your bank details: you give Tremendous the details for the payout method you choose",
+            ]} />
+
+            <SubHeading>2.6 Identity verification (Kasala Pro and withdrawals)</SubHeading>
+            <p>
+              To use Kasala Pro (including Pro we give you) and to withdraw earnings, you verify your
+              identity with our verification partner, Didit. You photograph an ID document and take
+              a selfie. Didit checks that the document is genuine and compares your face with its
+              photo, which means processing <strong>biometric data</strong> (your facial features),
+              a special category of personal data. We ask for your explicit consent on the
+              verification screen before the check starts.
+            </p>
+            <Bullets items={[
+              "Kasala receives and keeps only: the outcome of the check, your full name, date of birth, the type of document and the country that issued it, and the reason if a check is declined",
+              "The photos of your document, your selfie and your document number stay with Didit. Kasala never stores them",
+              "We use the verified name as the name on your payouts, and to confirm that Pro members are real adults",
+              "Your verified details are visible to you and to staff who handle payouts and fraud, never to other users",
             ]} />
           </Section>
 
@@ -125,6 +143,7 @@ export default function PrivacyPage() {
               "Create and run your account, and keep it secure (including the two-device limit)",
               "Show incidents near you, on the map, in Alerts and in the digest, and send push alerts and the weekly digest",
               "Verify reports, prevent false reports, and switch off instant verification where reports turn out to be false",
+              "Check that Kasala Pro members are real adults, and that payouts go to the right person (identity verification)",
               "Run community features: comments, likes, gifts, family sharing, saved places and missing-person broadcasts. When you receive a gift, we tell you which gift it was",
               "Process Kasala Pro, coin purchases, gifts, earnings and withdrawals, and prevent payment fraud and money laundering",
               "Review ad requests, contact advertisers, and show ads to users without Pro. Ads are chosen by your country only, never by your profile or behaviour",
@@ -138,6 +157,7 @@ export default function PrivacyPage() {
             <Bullets items={[
               "Contract — to provide the App, Pro, coins, gifts and payouts you ask for",
               "Consent — precise and background location, push notifications, and family location sharing. You can withdraw it at any time",
+              "Explicit consent — the identity check, which uses biometric data. You can withdraw it by asking us to erase your check; Pro features and withdrawals then stop until you verify again",
               "Legitimate interests — keeping the App safe and reliable, preventing fraud and abuse, and showing non-personalised ads",
               "Legal obligation — financial records, identity checks for payouts, and lawful requests",
             ]} />
@@ -167,7 +187,8 @@ export default function PrivacyPage() {
                 { label: "Google Maps Platform", value: "Maps and place search" },
                 { label: "RevenueCat", value: "Managing Kasala Pro subscriptions and coin purchases" },
                 { label: "Apple and Google", value: "App distribution, payments, and turning locations into street names on your device" },
-                { label: "Banks / payment partners", value: "Paying out withdrawals of earnings" },
+                { label: "Didit", value: "Identity verification for Kasala Pro and withdrawals. It processes the photo of your ID document and your selfie, including your facial features, and keeps them until we ask it to erase them" },
+                { label: "Tremendous", value: "Sending withdrawals of earnings. It receives your name, email address and the payout amount, and handles the payout method you choose under its own privacy policy" },
               ]}
             />
 
@@ -200,6 +221,7 @@ export default function PrivacyPage() {
               "After erasure: your profile, photo, devices, family links, saved places, comments, likes and confirmations are deleted. Incident reports you filed stay on the map without your name or phone number",
               "We keep a limited record of an erased account (name, email, phone and account dates) for 12 months, to deal with fraud, disputes and lawful requests, then delete it",
               "Coin, gift, earnings, purchase and payout records are kept, unlinked from your profile, for as long as tax and anti-money-laundering law requires",
+              "Identity checks: we keep the outcome and your verified details while your account is open. When your account is erased, we delete them and ask Didit to erase your document photos and selfie. You can ask us to do this sooner",
               "Location: we keep only your latest position for alerts and family sharing, not a history",
               "Push tokens are removed when you sign out or remove a device",
               "Data under a legal hold may be kept longer",
@@ -263,7 +285,7 @@ export default function PrivacyPage() {
               "Encryption in transit (TLS/HTTPS) and at rest",
               "Row-level access rules so each account can read only what it's allowed to",
               "Staff access limited to what their role needs, with suspended staff locked out",
-              "Bank details and private contact numbers kept in tables only our payout and moderation teams can read",
+              "Payout records, verified identity details and private contact numbers kept in tables only our payout and moderation teams can read",
             ]} />
             <p>
               No system is completely secure. If a breach puts your rights at risk, we will tell

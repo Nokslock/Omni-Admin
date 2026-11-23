@@ -95,6 +95,8 @@ const SECTIONS: NavSection[] = [
         children: [
           { label: "Give coins & Pro", href: "/admin/gifts" },
           { label: "Gift list", href: "/admin/gift-list" },
+          { label: "Coin purchases", href: "/admin/coin-activity?tab=purchases" },
+          { label: "Gifts between users", href: "/admin/coin-activity?tab=gifts" },
         ],
       },
       {
@@ -118,6 +120,7 @@ function crumbsFor(pathname: string): [string, string] {
   if (pathname.startsWith("/admin/broadcasts")) return ["Ads & Broadcasts", "Broadcasts"];
   if (pathname.startsWith("/admin/profile")) return ["Account", "Settings"];
   if (pathname.startsWith("/admin/gift-list")) return ["Gifts", "Gift list"];
+  if (pathname.startsWith("/admin/coin-activity")) return ["Gifts", "Coin activity"];
   for (const section of SECTIONS) {
     for (const g of section.groups) {
       if (pathname.startsWith(g.href)) return [section.label, g.label];

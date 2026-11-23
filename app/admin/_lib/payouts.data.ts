@@ -8,13 +8,20 @@ type Row = {
   coins: number;
   coin_value: number | string;
   currency: string;
-  bank_name: string;
-  account_number: string;
-  account_name: string;
+  amount: number | string | null;
   status: PayoutStatus;
-  reference: string | null;
+  provider: string;
+  recipient_name: string | null;
+  recipient_email: string | null;
+  tremendous_order_id: string | null;
+  tremendous_reward_id: string | null;
+  failure_reason: string | null;
+  last_error: string | null;
+  attempts: number;
   reason: string | null;
   created_at: string;
+  sent_at: string | null;
+  delivered_at: string | null;
   decided_at: string | null;
 };
 
@@ -27,7 +34,7 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
     supabase
       .from("token_withdrawals")
       .select(
-        "id, user_id, coins, coin_value, currency, bank_name, account_number, account_name, status, reference, reason, created_at, decided_at",
+        "id, user_id, coins, coin_value, currency, amount, status, provider, recipient_name, recipient_email, tremendous_order_id, tremendous_reward_id, failure_reason, last_error, attempts, reason, created_at, sent_at, delivered_at, decided_at",
       )
       .order("created_at", { ascending: false })
       .limit(500),
@@ -51,13 +58,10 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
   const holdDays = Number(settings?.hold_days ?? 14);
 
   const userIds = [...new Set(list.map((r) => r.user_id).filter((v): v is string => !!v))];
-  const [{ data: users }, { data: accounts }, { data: held }] = await Promise.all([
+  const [{ data: users }, { data: held }] = await Promise.all([
     userIds.length
       ? supabase.from("users").select("id, name, email, phone, status").in("id", userIds)
       : Promise.resolve({ data: [] as { id: string; name: string; email: string | null; phone: string | null; status: string }[] }),
-    userIds.length
-      ? supabase.from("payout_accounts").select("user_id, account_number, verified_at").in("user_id", userIds)
-      : Promise.resolve({ data: [] as { user_id: string; account_number: string; verified_at: string | null }[] }),
     // Tips still inside the hold period: these become cash-out-able day by day.
     supabase
       .from("token_ledger")
@@ -68,9 +72,6 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
   ]);
 
   const people = new Map((users ?? []).map((u) => [u.id, u]));
-  const verified = new Set(
-    (accounts ?? []).filter((a) => a.verified_at).map((a) => `${a.user_id}:${a.account_number}`),
-  );
 
   const payouts: Payout[] = list.map((r) => {
     const u = r.user_id ? people.get(r.user_id) : undefined;
@@ -84,16 +85,21 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
       userSuspended: u?.status === "suspended",
       coins: r.coins,
       coinValue,
-      amount: r.coins * coinValue,
+      amount: r.amount != null ? Number(r.amount) : r.coins * coinValue,
       currency: r.currency,
-      bankName: r.bank_name,
-      accountNumber: r.account_number,
-      accountName: r.account_name,
-      accountVerified: !!r.user_id && verified.has(`${r.user_id}:${r.account_number}`),
+      recipientName: r.recipient_name,
+      recipientEmail: r.recipient_email,
       status: r.status,
-      reference: r.reference,
+      provider: r.provider,
+      orderId: r.tremendous_order_id,
+      rewardId: r.tremendous_reward_id,
+      failureReason: r.failure_reason,
+      lastError: r.last_error,
+      attempts: Number(r.attempts ?? 0),
       reason: r.reason,
       createdAt: r.created_at,
+      sentAt: r.sent_at,
+      deliveredAt: r.delivered_at,
       decidedAt: r.decided_at,
     };
   });
@@ -169,12 +175,15 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
   };
 }
 
-/** Cash-out requests waiting to be paid, for the sidebar badge. */
+/**
+ * Payouts that need an admin, for the sidebar badge: bounced emails, fraud
+ * blocks, and queued ones Tremendous has refused at least once.
+ */
 export async function countPendingPayouts(): Promise<number> {
   const { count, error } = await createAdminClient()
     .from("token_withdrawals")
     .select("id", { count: "exact", head: true })
-    .eq("status", "pending");
+    .or("status.in.(delivery_failed,blocked),and(status.eq.pending,attempts.gt.0)");
   if (error) return 0;
   return count ?? 0;
 }
