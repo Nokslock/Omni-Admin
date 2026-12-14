@@ -34,6 +34,12 @@ const roleOptions = [
   { value: "user", label: "Users" },
 ];
 
+const planOptions = [
+  { value: "all", label: "Everyone" },
+  { value: "pro", label: "Pro subscribers" },
+  { value: "free", label: "Free" },
+];
+
 const reliabilityOptions = [
   { value: "any", label: "Any" },
   { value: "high", label: "High (≥80%)" },
@@ -74,6 +80,7 @@ export function UsersTable({
   const [role, setRole] = useState(
     roleOptions.some((o) => o.value === initialRole) ? initialRole! : "all",
   );
+  const [plan, setPlan] = useState("all");
   const [reliability, setReliability] = useState("any");
   const [joined, setJoined] = useState(initialRole ? "any" : "7d");
   const [sort, setSort] = useState<SortKey>("joined");
@@ -97,6 +104,8 @@ export function UsersTable({
       }
       if (status !== "all" && u.status !== (status as UserStatus)) return false;
       if (role !== "all" && u.role !== (role as UserRole)) return false;
+      if (plan === "pro" && !u.pro) return false;
+      if (plan === "free" && u.pro) return false;
       if (reliability === "high" && u.reliability < 80) return false;
       if (reliability === "medium" && (u.reliability < 60 || u.reliability >= 80)) return false;
       if (reliability === "low" && u.reliability >= 60) return false;
@@ -112,7 +121,7 @@ export function UsersTable({
       }
     });
     return list;
-  }, [users, query, status, role, reliability, joined, sort, nowMs]);
+  }, [users, query, status, role, plan, reliability, joined, sort, nowMs]);
 
   const stats = useMemo<{ label: string; value: string; sub?: string; color?: string }[]>(() => {
     const total = users.length;
@@ -163,6 +172,16 @@ export function UsersTable({
         <SearchField value={query} onChange={setQuery} placeholder="Search name, email, phone…" />
         <FilterDropdown label="Status" value={status} options={statusOptions} onChange={setStatus} />
         <FilterDropdown label="Role" value={role} options={roleOptions} onChange={setRole} />
+        <FilterDropdown
+          label="Plan"
+          value={plan}
+          options={planOptions}
+          onChange={(v) => {
+            setPlan(v);
+            // Pro subscribers mostly joined a while ago, so don't hide them behind "Last 7 days".
+            if (v !== "all") setJoined("any");
+          }}
+        />
         <FilterDropdown label="Reliability" value={reliability} options={reliabilityOptions} onChange={setReliability} />
         <FilterDropdown label="Joined" value={joined} options={joinedOptions} onChange={setJoined} />
         <div className="ml-auto">

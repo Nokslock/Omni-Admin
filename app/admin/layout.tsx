@@ -28,7 +28,7 @@ export default async function AdminLayout({
   const admin = await getCurrentAdmin();
   // Signed-out visitors only ever see the login page — skip the badge queries.
   const counts = admin
-    ? await getNavCounts()
+    ? await getNavCounts(admin.role)
     : { unverified: 0, deletions: 0, reportedComments: 0, pendingAds: 0, pendingPayouts: 0 };
   return (
     <AdminProvider admin={admin}>

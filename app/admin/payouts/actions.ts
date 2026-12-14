@@ -57,6 +57,22 @@ export async function resendPayout(id: string, email: string): Promise<PayoutRes
   return call({ action: "resend", withdrawal_id: id, ...(to ? { email: to } : {}) });
 }
 
+/** Records that staff sent a bank transfer by hand. */
+export async function markBankPaid(id: string, reference: string): Promise<PayoutResult> {
+  if (!id) return { error: "No request specified." };
+  return call({ action: "bank_paid", withdrawal_id: id, reference: reference.trim().slice(0, 120) });
+}
+
+/** Removes someone's saved bank account (kept in the history) so they can add another. */
+export async function unlockBankAccount(userId: string, reason: string): Promise<PayoutResult> {
+  const why = reason.trim();
+  if (!userId) return { error: "No person specified." };
+  if (why.length < 3) return { error: "Add a reason so there's a record of why." };
+  if (why.length > 300) return { error: "Keep the reason under 300 characters." };
+  const res = await call({ action: "unlock_bank_account", user_id: userId, reason: why });
+  return res;
+}
+
 /** Cancels a payout that hasn't reached the person and returns their points. */
 export async function cancelPayout(id: string, reason: string): Promise<PayoutResult> {
   const why = reason.trim();

@@ -26,14 +26,14 @@ async function countUnverifiedIncidents(): Promise<number> {
   return count ?? 0;
 }
 
-/** Badge counts shown beside sidebar links. Cheap head-only queries. */
-export async function getNavCounts(): Promise<NavCounts> {
+/** Badge counts shown beside sidebar links. Cheap head-only queries. Payouts are admin-only. */
+export async function getNavCounts(role: string): Promise<NavCounts> {
   const [unverified, deletions, reportedComments, pendingAds, pendingPayouts] = await Promise.all([
     countUnverifiedIncidents(),
     getPendingDeletionCount(),
     countReportedComments(),
     countPendingAds(),
-    countPendingPayouts(),
+    role === "admin" ? countPendingPayouts() : 0,
   ]);
   return { unverified, deletions, reportedComments, pendingAds, pendingPayouts };
 }

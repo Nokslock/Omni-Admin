@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/app/lib/supabase/server";
-import type { GiftWindow, HoldDay, Payout, PayoutOverview, PayoutStatus } from "./payouts";
+import { getCurrentAdmin } from "./admin";
+import type { BankAccount, GiftWindow, HoldDay, Payout, PayoutOverview, PayoutStatus } from "./payouts";
 
 type Row = {
   id: string;
@@ -11,6 +12,10 @@ type Row = {
   amount: number | string | null;
   status: PayoutStatus;
   provider: string;
+  bank_name: string | null;
+  account_number: string | null;
+  account_name: string | null;
+  reference: string | null;
   recipient_name: string | null;
   recipient_email: string | null;
   tremendous_order_id: string | null;
@@ -27,14 +32,16 @@ type Row = {
 
 const DAY_MS = 86_400_000;
 
+/** Admins only: includes full bank account numbers. */
 export async function getPayoutOverview(): Promise<PayoutOverview> {
+  if ((await getCurrentAdmin())?.role !== "admin") throw new Error("Only admins can see payouts.");
   const supabase = createAdminClient();
 
-  const [{ data: rows, error }, { data: settings }, { data: wallets }, { data: gifts }] = await Promise.all([
+  const [{ data: rows, error }, { data: settings }, { data: wallets }, { data: gifts }, { data: accounts }] = await Promise.all([
     supabase
       .from("token_withdrawals")
       .select(
-        "id, user_id, coins, coin_value, currency, amount, status, provider, recipient_name, recipient_email, tremendous_order_id, tremendous_reward_id, failure_reason, last_error, attempts, reason, created_at, sent_at, delivered_at, decided_at",
+        "id, user_id, coins, coin_value, currency, amount, status, provider, bank_name, account_number, account_name, reference, recipient_name, recipient_email, tremendous_order_id, tremendous_reward_id, failure_reason, last_error, attempts, reason, created_at, sent_at, delivered_at, decided_at",
       )
       .order("created_at", { ascending: false })
       .limit(500),
@@ -51,14 +58,31 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
       .eq("kind", "tip_sent")
       .order("created_at", { ascending: true })
       .limit(20000),
+    supabase
+      .from("payout_accounts")
+      .select("user_id, bank_name, account_number, account_name, country, created_at, updated_at, verified_at")
+      .order("created_at", { ascending: false })
+      .limit(1000),
   ]);
   if (error) throw new Error(`Failed to load payouts: ${error.message}`);
 
   const list = (rows ?? []) as Row[];
   const holdDays = Number(settings?.hold_days ?? 14);
 
-  const userIds = [...new Set(list.map((r) => r.user_id).filter((v): v is string => !!v))];
-  const [{ data: users }, { data: held }] = await Promise.all([
+  const accountRows = (accounts ?? []) as {
+    user_id: string;
+    bank_name: string;
+    account_number: string;
+    account_name: string;
+    country: string | null;
+    created_at: string | null;
+    updated_at: string;
+    verified_at: string | null;
+  }[];
+  const userIds = [
+    ...new Set([...list.map((r) => r.user_id), ...accountRows.map((a) => a.user_id)].filter((v): v is string => !!v)),
+  ];
+  const [{ data: users }, { data: held }, { data: idents }] = await Promise.all([
     userIds.length
       ? supabase.from("users").select("id, name, email, phone, status").in("id", userIds)
       : Promise.resolve({ data: [] as { id: string; name: string; email: string | null; phone: string | null; status: string }[] }),
@@ -69,7 +93,14 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
       .eq("kind", "tip_received")
       .gt("created_at", new Date(Date.now() - holdDays * DAY_MS).toISOString())
       .limit(5000),
+    accountRows.length
+      ? supabase
+          .from("identity_verifications")
+          .select("user_id, full_name")
+          .in("user_id", accountRows.map((a) => a.user_id))
+      : Promise.resolve({ data: [] as { user_id: string; full_name: string | null }[] }),
   ]);
+  const verifiedNames = new Map((idents ?? []).map((i) => [i.user_id as string, i.full_name as string | null]));
 
   const people = new Map((users ?? []).map((u) => [u.id, u]));
 
@@ -91,6 +122,10 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
       recipientEmail: r.recipient_email,
       status: r.status,
       provider: r.provider,
+      bankName: r.bank_name,
+      accountNumber: r.account_number,
+      accountName: r.account_name,
+      reference: r.reference,
       orderId: r.tremendous_order_id,
       rewardId: r.tremendous_reward_id,
       failureReason: r.failure_reason,
@@ -157,8 +192,21 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
   last30.byGift = toList(counts.last30);
   allTime.byGift = toList(counts.allTime);
 
+  const bankAccounts: BankAccount[] = accountRows.map((a) => ({
+    userId: a.user_id,
+    userName: people.get(a.user_id)?.name ?? "Former member",
+    verifiedName: verifiedNames.get(a.user_id) ?? null,
+    bankName: a.bank_name,
+    accountNumber: a.account_number,
+    accountName: a.account_name,
+    country: a.country,
+    addedAt: a.created_at ?? a.updated_at,
+    confirmedAt: a.verified_at,
+  }));
+
   return {
     payouts,
+    bankAccounts,
     gifts: {
       sharePercent: Number(settings?.gift_share_percent ?? 60),
       last30,
@@ -176,14 +224,17 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
 }
 
 /**
- * Payouts that need an admin, for the sidebar badge: bounced emails, fraud
- * blocks, and queued ones Tremendous has refused at least once.
+ * Payouts that need an admin, for the sidebar badge: bank transfers waiting
+ * to be sent, bounced emails, fraud blocks, and queued ones Tremendous has
+ * refused at least once.
  */
 export async function countPendingPayouts(): Promise<number> {
   const { count, error } = await createAdminClient()
     .from("token_withdrawals")
     .select("id", { count: "exact", head: true })
-    .or("status.in.(delivery_failed,blocked),and(status.eq.pending,attempts.gt.0)");
+    .or(
+      "status.in.(delivery_failed,blocked),and(status.eq.pending,attempts.gt.0),and(status.eq.pending,provider.eq.bank)",
+    );
   if (error) return 0;
   return count ?? 0;
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/app/lib/supabase/server";
-import type { GrantRow, Recipient } from "./gifts";
+import type { GiftType, GrantRow, Recipient } from "./gifts";
 
 export async function getRecipient(userId: string): Promise<Recipient | null> {
   const supabase = createAdminClient();
@@ -45,6 +45,9 @@ type Row = {
   coins: number | null;
   pro_days: number | null;
   pro_until: string | null;
+  gift_id: string | null;
+  gift_count: number | null;
+  points: number | null;
   note: string | null;
   created_at: string;
   user_id: string | null;
@@ -55,12 +58,15 @@ export async function getGrantHistory(userId?: string, limit = 100): Promise<Gra
   const supabase = createAdminClient();
   let q = supabase
     .from("staff_grants")
-    .select("id, kind, coins, pro_days, pro_until, note, created_at, user_id, granted_by")
+    .select(
+      "id, kind, coins, pro_days, pro_until, gift_id, gift_count, points, note, created_at, user_id, granted_by",
+    )
     .order("created_at", { ascending: false })
     .limit(limit);
   if (userId) q = q.eq("user_id", userId);
-  const { data } = await q;
+  const [{ data }, gifts] = await Promise.all([q, getGiftTypes(true)]);
   const rows = (data ?? []) as Row[];
+  const giftById = new Map(gifts.map((g) => [g.id, g]));
   const ids = [
     ...new Set(rows.flatMap((r) => [r.user_id, r.granted_by]).filter((v): v is string => !!v)),
   ];
@@ -75,6 +81,15 @@ export async function getGrantHistory(userId?: string, limit = 100): Promise<Gra
     coins: r.coins,
     proDays: r.pro_days,
     proUntil: r.pro_until,
+    gift:
+      r.kind === "gift" && r.gift_id
+        ? {
+            name: giftById.get(r.gift_id)?.name ?? r.gift_id,
+            emoji: giftById.get(r.gift_id)?.emoji ?? "🎁",
+            count: r.gift_count ?? 1,
+            points: r.points ?? 0,
+          }
+        : null,
     note: r.note,
     createdAt: r.created_at,
     userId: r.user_id,
@@ -92,7 +107,7 @@ export async function getGiftTotals() {
   const [{ data: month }, { count: giftedPro }] = await Promise.all([
     supabase
       .from("staff_grants")
-      .select("kind, coins")
+      .select("kind, coins, points")
       .gte("created_at", start.toISOString()),
     supabase
       .from("pro_subscriptions")
@@ -100,10 +115,30 @@ export async function getGiftTotals() {
       .eq("store", "kasala")
       .gt("expires_at", new Date().toISOString()),
   ]);
-  const rows = (month ?? []) as { kind: string; coins: number | null }[];
+  const rows = (month ?? []) as { kind: string; coins: number | null; points: number | null }[];
   return {
     coinsThisMonth: rows.reduce((a, r) => a + (r.kind === "coins" ? (r.coins ?? 0) : 0), 0),
+    pointsThisMonth: rows.reduce((a, r) => a + (r.kind === "gift" ? (r.points ?? 0) : 0), 0),
     proGiftsThisMonth: rows.filter((r) => r.kind === "pro").length,
     giftedProActive: giftedPro ?? 0,
   };
+}
+
+/**
+ * The gift catalogue, cheapest first. A gift from Kasala is worth its full
+ * price in points (public.staff_grant_gift), unlike one from a user, which
+ * passes on only the reporter's share.
+ */
+export async function getGiftTypes(includeRetired = false): Promise<GiftType[]> {
+  const supabase = createAdminClient();
+  let q = supabase.from("gift_types").select("id, emoji, names, coins, active").order("sort");
+  if (!includeRetired) q = q.eq("active", true);
+  const { data } = await q;
+  return (data ?? []).map((g) => ({
+    id: g.id,
+    emoji: g.emoji,
+    name: (g.names as Record<string, string>)?.en ?? g.id,
+    coins: g.coins,
+    points: g.coins,
+  }));
 }

@@ -29,7 +29,7 @@ export default function TermsPage() {
           </nav>
           <h1 className="text-4xl font-semibold tracking-tight">Terms of Use</h1>
           <p className="mt-2 text-sm text-fg-muted">
-            Last updated: 21 November 2026 · Effective immediately for new users, and from 21
+            Last updated: 24 November 2026 · Effective immediately for new users, and from 24
             December 2026 for existing users
           </p>
         </header>
@@ -46,7 +46,7 @@ export default function TermsPage() {
             <p className="font-semibold">What&rsquo;s new in this version</p>
             <Bullets items={[
               "Kasala Pro, a paid subscription (section 8)",
-              "Kasala Coins, gifts and earnings: coins buy gifts, gifts you receive become earnings, and earnings can be withdrawn with Kasala Pro through our payout partner, Tremendous (section 9)",
+              "Kasala Coins, gifts and earnings: coins buy gifts, gifts you receive become earnings, and earnings can be withdrawn with Kasala Pro, by bank transfer in Africa; other countries are coming soon (section 9)",
               "Identity verification with our partner Didit, needed for Kasala Pro and withdrawals (section 8.4)",
               "The confirmation you give on every report, and instant verification for Pro members (sections 7.3–7.4)",
               "Comments, likes and reporting comments (section 5)",
@@ -328,19 +328,23 @@ export default function TermsPage() {
 
             <SubHeading>9.5 Withdrawing earnings</SubHeading>
             <p>
-              Kasala Pro members can withdraw their earnings. Payouts are sent by Tremendous, our
-              payout partner, subject to these conditions:
+              Kasala Pro members whose identity check was approved on a document from an African
+              country can withdraw their earnings by bank transfer. Withdrawals in other countries
+              are not open yet; earnings stay in your account, and don&rsquo;t expire, until they
+              are. These conditions apply:
             </p>
             <Bullets items={[
               "Withdrawing needs an active Kasala Pro subscription. Earnings stay in your account if your Pro ends, and you can withdraw them once you have Pro again",
               "Earnings must be held for a waiting period (currently 14 days) before they can be withdrawn",
               "There is a minimum withdrawal (currently 20 points)",
-              "You must have completed the identity check in the App. The payout is made out in the name from that check",
+              "You must have completed the identity check in the App. We can only pay a bank account in the name from that check",
               "We pay out at the point value we set, in the currency we set (currently Nigerian naira). You see the amount before you confirm",
-              "Tremendous emails a link to the email address on your Kasala account. You choose how to receive the money from the options Tremendous offers in your country (for example a bank transfer or a prepaid card). Tremendous's own terms apply to that choice, and it may convert the amount into another currency at its rate",
-              "Payouts are usually sent within minutes. If Tremendous can't take one straight away, we try again automatically",
-              "We or Tremendous may hold, review, or turn down a payout we reasonably suspect is fraudulent or unlawful. If the email can't be delivered, we may resend it, including to another address you give us, or cancel it. When a payout is cancelled before you receive it, the points go back to your earnings unless section 9.6 applies",
-              "Payout links can expire. Once a payout has been sent, it's your responsibility to collect it",
+              "You add one bank account, giving the bank, account number and account name. The account must be yours, and its name must match your verified name (the same names in any order; one name may differ on each side)",
+              "Once saved, you can't change or remove your bank account. If it was entered wrongly, closed or lost, contact support. We may ask you to confirm your identity before unlocking it, and keep a record of the change. This doesn't limit your data rights under our Privacy Policy",
+              "Our team reviews each withdrawal and sends the transfer by hand, after checking the name the bank shows. Withdrawals are not instant. We'll notify you when yours is marked as paid",
+              "If your account is held in another currency, or is outside Nigeria, your bank or another bank may convert the amount or charge a fee",
+              "Check your details carefully. If a transfer fails and the money comes back to us, we return the points to your earnings or pay you again. If it goes to the account you gave us, we may not be able to recover it, unless the mistake was ours or the law says otherwise",
+              "We may hold, review or turn down a payout we reasonably suspect is fraudulent or unlawful, or where the account name doesn't match. When a payout is cancelled before it is sent, the points go back to your earnings unless section 9.6 applies",
               "You are responsible for any tax due on what you receive",
             ]} />
 

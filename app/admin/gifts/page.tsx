@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getCurrentAdmin } from "../_lib/admin";
-import { getGiftTotals, getGrantHistory, getRecipient } from "../_lib/gifts.data";
+import { getGiftTotals, getGiftTypes, getGrantHistory, getRecipient } from "../_lib/gifts.data";
 import { relTime } from "../_lib/moderation";
 import { EmptyState, GUTTER, PageHeader, Panel, PanelHeader, StatGrid, StatTile } from "../_components/ui";
 import { GiftForm } from "./GiftForm";
@@ -17,21 +17,23 @@ type Props = { searchParams: Promise<{ user?: string }> };
 export default async function GiftsPage({ searchParams }: Props) {
   await connection();
   const { user } = await searchParams;
-  const [admin, recipient, history, totals] = await Promise.all([
+  const [admin, recipient, history, totals, gifts] = await Promise.all([
     getCurrentAdmin(),
     user ? getRecipient(user) : Promise.resolve(null),
     getGrantHistory(),
     getGiftTotals(),
+    getGiftTypes(),
   ]);
 
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-bg text-fg">
       <PageHeader
         title="Gifts"
-        description="Give Kasala Coins or Kasala Pro, for example to thank a top referrer or a reliable reporter. They get a notification saying it’s from Kasala. Every gift is recorded below."
+        description="Give Kasala Coins, a withdrawable gift or Kasala Pro, for example to thank a top referrer or a reliable reporter. They get a notification saying it’s from Kasala. Every gift is recorded below."
       >
-        <StatGrid cols={3}>
+        <StatGrid cols={4}>
           <StatTile label="Coins given this month" value={totals.coinsThisMonth.toLocaleString()} color="var(--warn)" />
+          <StatTile label="Gift points this month" value={totals.pointsThisMonth.toLocaleString()} color="var(--danger)" />
           <StatTile label="Pro gifts this month" value={totals.proGiftsThisMonth.toLocaleString()} color="var(--info)" />
           <StatTile label="On gifted Pro now" value={totals.giftedProActive.toLocaleString()} color="var(--ok)" />
         </StatGrid>
@@ -42,6 +44,7 @@ export default async function GiftsPage({ searchParams }: Props) {
           key={recipient?.id ?? "none"}
           recipient={recipient}
           isAdmin={admin?.role === "admin"}
+          gifts={gifts}
         />
 
         <Panel className="overflow-hidden">
@@ -67,6 +70,8 @@ export default async function GiftsPage({ searchParams }: Props) {
                       <span className="text-fg-muted">
                         {g.kind === "coins"
                           ? `got ${g.coins} coins`
+                          : g.kind === "gift" && g.gift
+                            ? `got ${g.gift.count === 1 ? "a" : `${g.gift.count} ×`} ${g.gift.emoji} ${g.gift.name} (${g.gift.points} points)`
                           : g.kind === "pro"
                             ? `got ${g.proDays} days of Pro`
                             : "had gifted Pro ended"}

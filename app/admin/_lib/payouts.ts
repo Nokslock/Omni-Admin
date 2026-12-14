@@ -45,7 +45,37 @@ export const payoutStatusMeta: Record<PayoutStatus, { label: string; color: stri
   },
 };
 
-/** One cash-out request from the mobile app, paid through Tremendous. */
+/** How a bank-transfer payout (provider "bank") reads; staff send these by hand. */
+export const bankStatusMeta: Partial<Record<PayoutStatus, { label: string; color: string; hint: string }>> = {
+  pending: {
+    label: "Awaiting transfer",
+    color: "#f59e0b",
+    hint: "Send the bank transfer yourself, then mark it paid.",
+  },
+  paid: {
+    label: "Paid",
+    color: "#22c55e",
+    hint: "Staff sent the bank transfer.",
+  },
+};
+
+/** A saved bank account. People can't change or remove it; admins can unlock it. */
+export type BankAccount = {
+  userId: string;
+  userName: string;
+  /** Name from the identity check the account name was matched against. */
+  verifiedName: string | null;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  /** ISO alpha-3, e.g. NGA. */
+  country: string | null;
+  addedAt: string;
+  /** First paid transfer, when staff confirmed the name with the bank. */
+  confirmedAt: string | null;
+};
+
+/** One cash-out request from the mobile app, paid through Tremendous or by bank transfer. */
 export type Payout = {
   id: string;
   /** Null when the account has since been erased. */
@@ -65,8 +95,15 @@ export type Payout = {
   recipientName: string | null;
   recipientEmail: string | null;
   status: PayoutStatus;
-  /** "tremendous", or "manual" for bank transfers from before Tremendous. */
+  /** "tremendous", "bank" (staff transfer to a saved, name-matched account), or
+   *  "manual" for bank transfers from before Tremendous. */
   provider: string;
+  /** Bank-transfer payouts: where to send it. */
+  bankName: string | null;
+  accountNumber: string | null;
+  accountName: string | null;
+  /** Transfer reference staff entered when marking it paid. */
+  reference: string | null;
   orderId: string | null;
   rewardId: string | null;
   /** Why delivery failed (e.g. invalid_email). */
@@ -116,6 +153,7 @@ export type GiftCut = {
 
 export type PayoutOverview = {
   payouts: Payout[];
+  bankAccounts: BankAccount[];
   gifts: GiftCut;
   currency: string;
   coinValue: number;
@@ -153,4 +191,7 @@ export const PAYOUT_ERRORS: Record<string, string> = {
   already_sent:
     "Tremendous already has this payout, so it can't be cancelled. Use Retry to sync it instead.",
   tremendous: "Tremendous refused that",
+  reason_required: "Add a reason (at least 3 characters).",
+  no_bank_account: "This person has no saved bank account any more. Reload the page.",
+  not_bank_action: "That action isn't available for bank transfers.",
 };

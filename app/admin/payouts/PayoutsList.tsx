@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  bankStatusMeta,
   formatMoney,
   payoutStatusMeta,
+  type BankAccount,
   type GiftCut,
   type Payout,
   type PayoutOverview,
@@ -27,13 +29,19 @@ import {
   btn,
   btnSm,
 } from "../_components/ui";
-import { cancelPayout, resendPayout, retryPayout } from "./actions";
+import { cancelPayout, markBankPaid, resendPayout, retryPayout, unlockBankAccount } from "./actions";
 
 type Tab = "attention" | "progress" | "delivered" | "cancelled" | "all";
 
-/** Needs an admin: bounced, blocked, or queued after Tremendous refused it. */
+const isBank = (p: Payout) => p.provider === "bank";
+
+/** Needs an admin: a bank transfer to send, bounced, blocked, or queued after Tremendous refused it. */
 const needsAttention = (p: Payout) =>
-  p.status === "delivery_failed" || p.status === "blocked" || (p.status === "pending" && p.attempts > 0);
+  p.status === "delivery_failed" ||
+  p.status === "blocked" ||
+  (p.status === "pending" && (p.attempts > 0 || isBank(p)));
+
+const statusMeta = (p: Payout) => (isBank(p) && bankStatusMeta[p.status]) || payoutStatusMeta[p.status];
 
 const TABS: { id: Tab; label: string; match: (p: Payout) => boolean }[] = [
   { id: "attention", label: "Needs attention", match: needsAttention },
@@ -68,7 +76,7 @@ function ago(iso: string, nowMs: number): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-type Ask = { kind: "cancel" | "resend"; payout: Payout };
+type Ask = { kind: "cancel" | "resend" | "paid"; payout: Payout };
 
 export function PayoutsList({
   overview: o,
@@ -98,9 +106,14 @@ export function PayoutsList({
     .filter((p) => p.status === "pending")
     .reduce((s, p) => s + p.amount, 0);
   const monthStart = new Date(nowMs).toISOString().slice(0, 7);
-  // Money leaves the Tremendous balance when the order is sent.
+  // Money leaves the Tremendous balance when the order is sent; a bank
+  // transfer when staff mark it paid.
   const paidThisMonth = o.payouts
-    .filter((p) => ["sent", "paid", "in_review"].includes(p.status) && (p.sentAt ?? "").startsWith(monthStart))
+    .filter((p) =>
+      isBank(p)
+        ? p.status === "paid" && (p.deliveredAt ?? "").startsWith(monthStart)
+        : ["sent", "paid", "in_review"].includes(p.status) && (p.sentAt ?? "").startsWith(monthStart),
+    )
     .reduce((s, p) => s + p.amount, 0);
   const heldCoins = o.schedule.reduce((s, d) => s + d.coins, 0);
 
@@ -110,7 +123,7 @@ export function PayoutsList({
     return o.payouts.filter((p) => {
       if (!match(p)) return false;
       if (!q) return true;
-      return `${p.userName} ${p.userEmail ?? ""} ${p.recipientName ?? ""} ${p.recipientEmail ?? ""} ${p.orderId ?? ""}`
+      return `${p.userName} ${p.userEmail ?? ""} ${p.recipientName ?? ""} ${p.recipientEmail ?? ""} ${p.orderId ?? ""} ${p.accountName ?? ""} ${p.accountNumber ?? ""}`
         .toLowerCase()
         .includes(q);
     });
@@ -143,8 +156,9 @@ export function PayoutsList({
           <>
             When a Kasala Pro member cashes out the earnings (points) from gifts, the payout is
             sent through Tremendous straight away: they get an email at their account address and
-            choose how to take the money. Nothing needs approving; this page is for anything that
-            goes wrong. One point is worth{" "}
+            choose how to take the money. Members verified in Nigeria are paid by bank transfer
+            instead, into their saved account (its name must match their ID): send each transfer
+            yourself, check the name your bank shows, then mark it paid. One point is worth{" "}
             <span className="font-semibold text-fg">{money(o.coinValue)}</span>; the smallest
             cash-out is {o.minWithdrawal} points.
           </>
@@ -162,7 +176,7 @@ export function PayoutsList({
           <StatTile
             label="Paid out this month"
             value={money(paidThisMonth)}
-            sub="through Tremendous"
+            sub="Tremendous and bank transfers"
             color="var(--ok)"
             active={tab === "delivered"}
             onClick={() => setTab("delivered")}
@@ -240,7 +254,7 @@ export function PayoutsList({
                 </thead>
                 <tbody>
                   {shown.map((p) => {
-                    const meta = payoutStatusMeta[p.status];
+                    const meta = statusMeta(p);
                     const busy = busyId === p.id;
                     return (
                       <tr key={p.id} className={TR}>
@@ -265,6 +279,20 @@ export function PayoutsList({
                             {p.coins.toLocaleString()} points × {formatMoney(p.coinValue, p.currency)}
                           </div>
                         </td>
+                        {isBank(p) ? (
+                          <td className={TD}>
+                            <div className="font-medium text-fg">{p.accountName ?? "—"}</div>
+                            <div className="mt-0.5 text-xs text-fg-muted">
+                              {p.bankName ?? "Bank"} ·{" "}
+                              <span className="select-all font-mono text-fg">{p.accountNumber ?? "—"}</span>
+                            </div>
+                            {p.reference && (
+                              <div className="mt-0.5 font-mono text-[11px] text-fg-subtle" title="Transfer reference">
+                                Ref {p.reference}
+                              </div>
+                            )}
+                          </td>
+                        ) : (
                         <td className={TD}>
                           <div className="font-medium text-fg">{p.recipientName ?? "—"}</div>
                           <div className="mt-0.5 select-all text-xs text-fg-muted">
@@ -276,6 +304,7 @@ export function PayoutsList({
                             </div>
                           )}
                         </td>
+                        )}
                         <td className={`${TD} whitespace-nowrap`}>
                           <div className="text-fg">{fmtDate(p.createdAt, true)}</div>
                           <div className="mt-0.5 text-xs text-fg-muted">{ago(p.createdAt, nowMs)}</div>
@@ -315,7 +344,17 @@ export function PayoutsList({
                             <span className="text-xs text-fg-subtle">Admins only</span>
                           ) : (
                             <div className="inline-flex items-center gap-2">
-                              {p.status === "pending" && (
+                              {p.status === "pending" && isBank(p) && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setAsk({ kind: "paid", payout: p })}
+                                  className={btnSm.info}
+                                >
+                                  Mark paid
+                                </button>
+                              )}
+                              {p.status === "pending" && !isBank(p) && (
                                 <button
                                   type="button"
                                   disabled={busy}
@@ -354,6 +393,8 @@ export function PayoutsList({
             )}
           </div>
         </Panel>
+
+        <BankAccountsPanel accounts={o.bankAccounts} canAct={canAct} />
 
         <Schedule overview={o} nowMs={nowMs} />
       </div>
@@ -441,10 +482,14 @@ function DecisionDialog({
 }) {
   const { kind, payout: p } = ask;
   const resend = kind === "resend";
+  const paid = kind === "paid";
   const [text, setText] = useState(resend ? (p.recipientEmail ?? "") : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = resend ? true : text.trim().length >= 3;
+  // Before marking a bank transfer paid, staff confirm the name their bank
+  // showed for the account matches the saved (ID-matched) account name.
+  const [nameChecked, setNameChecked] = useState(false);
+  const ready = paid ? nameChecked : resend ? true : text.trim().length >= 3;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -458,16 +503,20 @@ function DecisionDialog({
     setBusy(true);
     setError(null);
     const changed = text.trim() !== (p.recipientEmail ?? "");
-    const res = resend
-      ? await resendPayout(p.id, changed ? text : "")
-      : await cancelPayout(p.id, text);
+    const res = paid
+      ? await markBankPaid(p.id, text)
+      : resend
+        ? await resendPayout(p.id, changed ? text : "")
+        : await cancelPayout(p.id, text);
     setBusy(false);
     if ("error" in res) {
       setError(res.error);
       return;
     }
     toast(
-      resend
+      paid
+        ? `Marked paid. ${p.userName} gets a notification.`
+        : resend
         ? `Payout email resent to ${changed ? text.trim() : p.recipientEmail}.`
         : `Cancelled. ${p.coins.toLocaleString()} points went back to ${p.userName}.`,
       "success",
@@ -480,17 +529,25 @@ function DecisionDialog({
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={resend ? "Resend payout" : "Cancel payout"}
+      aria-label={paid ? "Mark bank transfer paid" : resend ? "Resend payout" : "Cancel payout"}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
       <div className="w-full max-w-md animate-swap-in rounded-2xl border border-border-strong bg-bg-card p-6 shadow-2xl shadow-black/50">
         <h2 className="text-lg font-semibold tracking-tight">
-          {resend ? "Resend this payout?" : p.status === "blocked" ? "Return these points?" : "Cancel this payout?"}
+          {paid
+            ? "Mark this transfer as paid?"
+            : resend
+              ? "Resend this payout?"
+              : p.status === "blocked"
+                ? "Return these points?"
+                : "Cancel this payout?"}
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-          {resend
+          {paid
+            ? "Only do this after the transfer has left your bank. The person is told it's been paid into their account."
+            : resend
             ? `The email bounced${p.failureReason ? ` (${p.failureReason.replaceAll("_", " ")})` : ""}. Tremendous sends it again, to a new address if you change it. No new money is spent.`
             : p.status === "blocked"
               ? `Tremendous's fraud review blocked this payout and refunded the money to Kasala. Only return the points if you're sure the person is genuine: ${p.coins.toLocaleString()} points go back to ${p.userName}'s earnings.`
@@ -499,29 +556,55 @@ function DecisionDialog({
 
         <dl className="mt-4 space-y-2 rounded-xl border border-border bg-bg-elev/50 px-4 py-3.5 text-sm">
           <Line label="Amount" value={formatMoney(p.amount, p.currency)} strong />
-          <Line label="Name" value={p.recipientName ?? "—"} />
-          <Line label="Email" value={p.recipientEmail ?? "—"} />
+          {isBank(p) ? (
+            <>
+              <Line label="Account name" value={p.accountName ?? "—"} />
+              <Line label="Bank" value={p.bankName ?? "—"} />
+              <Line label="Account number" value={p.accountNumber ?? "—"} mono />
+            </>
+          ) : (
+            <>
+              <Line label="Name" value={p.recipientName ?? "—"} />
+              <Line label="Email" value={p.recipientEmail ?? "—"} />
+            </>
+          )}
           {p.orderId && <Line label="Tremendous order" value={p.orderId} mono />}
         </dl>
 
         <label className="mt-4 block text-sm">
-          <span className="font-medium text-fg">{resend ? "Send to" : "Reason"}</span>
+          <span className="font-medium text-fg">{paid ? "Transfer reference" : resend ? "Send to" : "Reason"}</span>
           <span className="ml-1.5 text-xs text-fg-muted">
-            {resend ? "change it to send to a different address" : "the person is shown this"}
+            {paid ? "optional, from your bank" : resend ? "change it to send to a different address" : "the person is shown this"}
           </span>
           <input
             autoFocus
             type={resend ? "email" : "text"}
             value={text}
-            maxLength={resend ? 200 : 300}
+            maxLength={paid ? 120 : resend ? 200 : 300}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && ready && !busy) submit();
             }}
-            placeholder={resend ? "name@example.com" : "e.g. Email address no longer works"}
+            placeholder={paid ? "e.g. session ID from the transfer receipt" : resend ? "name@example.com" : "e.g. Email address no longer works"}
             className="mt-1.5 h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-fg placeholder:text-fg-subtle focus:border-fg-muted focus:outline-none focus:ring-2 focus:ring-fg-muted/15"
           />
         </label>
+
+        {paid && (
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3 text-sm">
+            <input
+              type="checkbox"
+              checked={nameChecked}
+              onChange={(e) => setNameChecked(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-current"
+            />
+            <span className="leading-relaxed text-fg">
+              When I set up the transfer, my bank showed the account name as{" "}
+              <span className="font-semibold">{p.accountName ?? "—"}</span>. If it showed a different name, don&apos;t
+              send: cancel this payout and unlock the account instead.
+            </span>
+          </label>
+        )}
 
         {error && (
           <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
@@ -538,12 +621,20 @@ function DecisionDialog({
             onClick={submit}
             disabled={busy || !ready}
             className={
-              resend
+              resend || paid
                 ? `${btn.primary} px-5`
                 : "inline-flex h-9 items-center justify-center rounded-lg bg-danger px-5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
             }
           >
-            {busy ? "Working…" : resend ? "Resend" : p.status === "blocked" ? "Return points" : "Cancel payout"}
+            {busy
+              ? "Working…"
+              : paid
+                ? "Mark paid"
+                : resend
+                  ? "Resend"
+                  : p.status === "blocked"
+                    ? "Return points"
+                    : "Cancel payout"}
           </button>
         </div>
       </div>
@@ -704,3 +795,171 @@ function CutBar({ sent, kept }: { sent: number; kept: number }) {
   );
 }
 
+
+/**
+ * Saved bank accounts. Members can't change or remove theirs; an admin can
+ * unlock one (with a reason, kept in the history) so they can add another,
+ * which must match their verified name too.
+ */
+function BankAccountsPanel({ accounts, canAct }: { accounts: BankAccount[]; canAct: boolean }) {
+  const router = useRouter();
+  const [unlocking, setUnlocking] = useState<BankAccount | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!unlocking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) setUnlocking(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [unlocking, busy]);
+
+  async function unlock() {
+    if (!unlocking) return;
+    setBusy(true);
+    setError(null);
+    const res = await unlockBankAccount(unlocking.userId, reason);
+    setBusy(false);
+    if ("error" in res) {
+      setError(res.error);
+      return;
+    }
+    toast(`Unlocked. ${unlocking.userName} can add a new bank account.`, "success");
+    setUnlocking(null);
+    setReason("");
+    router.refresh();
+  }
+
+  return (
+    <Panel className="overflow-hidden">
+      <PanelHeader
+        title="Bank accounts"
+        hint="Where bank-transfer payouts go. Members type the account name and it must match their verified ID name; check the name your bank shows before sending. Members can't change or remove these."
+      />
+      {accounts.length === 0 ? (
+        <EmptyState
+          title="No bank accounts yet"
+          hint="When a member verified in Nigeria adds their bank account in the app, it shows up here."
+        />
+      ) : (
+        <div className="overflow-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead>
+              <tr>
+                <th className={TH}>Person</th>
+                <th className={TH}>Account</th>
+                <th className={TH}>Verified ID name</th>
+                <th className={TH}>Added</th>
+                <th className={`${TH} text-right`}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((a) => (
+                <tr key={a.userId} className={TR}>
+                  <td className={TD}>
+                    <div className="font-medium text-fg">{a.userName}</div>
+                  </td>
+                  <td className={TD}>
+                    <div className="font-medium text-fg">{a.accountName}</div>
+                    <div className="mt-0.5 text-xs text-fg-muted">
+                      {a.bankName} · <span className="select-all font-mono text-fg">{a.accountNumber}</span>
+                    </div>
+                  </td>
+                  <td className={TD}>
+                    <div className="text-fg">{a.verifiedName ?? "—"}</div>
+                  </td>
+                  <td className={`${TD} whitespace-nowrap`}>
+                    <div className="text-fg">{fmtDate(a.addedAt, true)}</div>
+                    <div className="mt-0.5 text-xs text-fg-muted">
+                      {a.confirmedAt ? `Name confirmed ${fmtDate(a.confirmedAt, true)}` : "Not paid yet"}
+                    </div>
+                  </td>
+                  <td className={`${TD} text-right`}>
+                    {canAct ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUnlocking(a);
+                          setReason("");
+                          setError(null);
+                        }}
+                        className={btnSm.danger}
+                      >
+                        Unlock
+                      </button>
+                    ) : (
+                      <span className="text-xs text-fg-subtle">Admins only</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {unlocking && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Unlock bank account"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !busy) setUnlocking(null);
+          }}
+        >
+          <div className="w-full max-w-md animate-swap-in rounded-2xl border border-border-strong bg-bg-card p-6 shadow-2xl shadow-black/50">
+            <h2 className="text-lg font-semibold tracking-tight">Unlock this bank account?</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
+              The account is removed from {unlocking.userName}&apos;s profile (it stays in the history) and they can
+              add a new one, which must also be in their verified name. Only do this when they&apos;ve asked, for
+              example because the account was closed.
+            </p>
+            <dl className="mt-4 space-y-2 rounded-xl border border-border bg-bg-elev/50 px-4 py-3.5 text-sm">
+              <Line label="Account name" value={unlocking.accountName} />
+              <Line label="Bank" value={unlocking.bankName} />
+              <Line label="Account number" value={unlocking.accountNumber} mono />
+            </dl>
+            <label className="mt-4 block text-sm">
+              <span className="font-medium text-fg">Reason</span>
+              <span className="ml-1.5 text-xs text-fg-muted">kept in the history</span>
+              <input
+                autoFocus
+                type="text"
+                value={reason}
+                maxLength={300}
+                onChange={(e) => setReason(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && reason.trim().length >= 3 && !busy) unlock();
+                }}
+                placeholder="e.g. Account closed, member asked by email"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-fg placeholder:text-fg-subtle focus:border-fg-muted focus:outline-none focus:ring-2 focus:ring-fg-muted/15"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => setUnlocking(null)} disabled={busy} className={btn.ghost}>
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={unlock}
+                disabled={busy || reason.trim().length < 3}
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-danger px-5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                {busy ? "Working…" : "Unlock"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}

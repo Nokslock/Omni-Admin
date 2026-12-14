@@ -32,6 +32,7 @@ export async function searchUsers(query: string): Promise<UserHit[]> {
 type Gift =
   | { kind: "coins"; userId: string; coins: number; note: string }
   | { kind: "pro"; userId: string; days: number; note: string }
+  | { kind: "gift"; userId: string; giftId: string; count: number; note: string }
   | { kind: "end_pro"; userId: string; note: string };
 
 /** Runs a gift through the staff-gift Edge Function (admin only, sends the push). */
@@ -56,6 +57,8 @@ export async function sendGift(gift: Gift): Promise<GiftResult> {
       kind: gift.kind,
       coins: gift.kind === "coins" ? gift.coins : undefined,
       days: gift.kind === "pro" ? gift.days : undefined,
+      gift_id: gift.kind === "gift" ? gift.giftId : undefined,
+      count: gift.kind === "gift" ? gift.count : undefined,
       note: gift.note.trim() || null,
     }),
     cache: "no-store",
@@ -64,6 +67,7 @@ export async function sendGift(gift: Gift): Promise<GiftResult> {
     error?: string;
     notified?: number;
     pro_until?: string;
+    points?: number;
   };
   if (!res.ok) {
     return { error: GIFT_ERRORS[body.error ?? ""] ?? body.error ?? "The gift didn't go through." };
@@ -75,6 +79,12 @@ export async function sendGift(gift: Gift): Promise<GiftResult> {
     ? "They've been sent a notification."
     : "They have no device signed in, so no notification was sent.";
   if (gift.kind === "coins") return { ok: true, message: `${gift.coins} coins sent. ${told}` };
+  if (gift.kind === "gift") {
+    return {
+      ok: true,
+      message: `Gift sent: ${body.points ?? 0} points added to their earnings. They can withdraw them after the usual hold, with Kasala Pro. ${told}`,
+    };
+  }
   if (gift.kind === "pro") {
     const until = body.pro_until ? new Date(body.pro_until).toLocaleDateString() : "";
     return { ok: true, message: `Pro given until ${until}. ${told}` };

@@ -54,6 +54,7 @@ export default function AccountDeletionPage() {
                 Your identity check: the details we kept, and your ID photos and
                 selfie held by our verification partner, Didit
               </li>
+              <li>Your saved bank account, and any we unlocked</li>
               <li>
                 Any Kasala Coins and earnings left in your wallet (withdraw your
                 earnings before you delete)
@@ -76,7 +77,11 @@ export default function AccountDeletionPage() {
                 filed) for 12 months after deletion, so we can answer lawful
                 requests from authorities
               </li>
-              <li>Payment and payout records we&rsquo;re legally required to keep</li>
+              <li>
+                Payment and payout records we&rsquo;re legally required to keep,
+                including the name, email address and bank account a payout was
+                made to
+              </li>
               <li>Aggregated, non-identifying analytics</li>
             </ul>
           </div>

@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ProfileMenu } from "./ProfileMenu";
 import { NotificationsBell } from "./NotificationsBell";
 import { GlobalSearch } from "./GlobalSearch";
+import { useAdmin } from "./AdminProvider";
 import type { NavCounts } from "../_lib/nav-counts.data";
 
 type NavLeaf = {
@@ -21,6 +22,8 @@ type NavGroup = {
   icon: ReactNode;
   /** Count shown on the link itself (for groups without sub-links). */
   badge?: keyof NavCounts;
+  /** Hidden from moderators. The page checks the role itself too. */
+  adminOnly?: boolean;
   children?: NavLeaf[];
 };
 
@@ -105,6 +108,7 @@ const SECTIONS: NavSection[] = [
         href: "/admin/payouts",
         icon: <PayoutIcon />,
         badge: "pendingPayouts",
+        adminOnly: true,
       },
     ],
   },
@@ -259,6 +263,7 @@ function SidebarNav({
   pathname: string;
 }) {
   const params = useSearchParams();
+  const isAdmin = useAdmin()?.role === "admin";
   const [closed, setClosed] = useState<Record<string, boolean>>({});
 
   /** A child link is active when its path matches and every query param it sets matches. */
@@ -286,7 +291,7 @@ function SidebarNav({
           )}
 
           <ul className="space-y-0.5">
-            {section.groups.map((g) => {
+            {section.groups.filter((g) => isAdmin || !g.adminOnly).map((g) => {
               const groupActive =
                 pathname.startsWith(g.href) ||
                 (g.children?.some((c) => pathname.startsWith(c.href.split("?")[0])) ?? false);

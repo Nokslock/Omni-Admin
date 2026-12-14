@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getCurrentAdmin } from "../_lib/admin";
 import { getPayoutOverview } from "../_lib/payouts.data";
@@ -11,12 +12,15 @@ export const metadata: Metadata = {
 
 export default async function PayoutsPage() {
   await connection();
-  const [overview, admin] = await Promise.all([getPayoutOverview(), getCurrentAdmin()]);
+  // Bank details: admins only, checked before anything is loaded.
+  const admin = await getCurrentAdmin();
+  if (admin?.role !== "admin") redirect("/admin/dashboard");
+  const overview = await getPayoutOverview();
 
   return (
     <div className="flex h-full flex-col bg-bg text-fg">
       <main className="flex min-h-0 flex-1 flex-col">
-        <PayoutsList overview={overview} canAct={admin?.role === "admin"} />
+        <PayoutsList overview={overview} canAct />
       </main>
     </div>
   );

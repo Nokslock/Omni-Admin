@@ -7,6 +7,17 @@ export const PRO_PRESETS = [
 ] as const;
 export const MAX_COINS = 10000;
 export const MAX_PRO_DAYS = 366;
+export const MAX_GIFT_COUNT = 50;
+
+/** A catalogue gift (Heart … Crown) and what the person receives for one. */
+export type GiftType = {
+  id: string;
+  emoji: string;
+  name: string;
+  coins: number;
+  /** Points added to their withdrawable earnings for one of these. */
+  points: number;
+};
 
 export type Recipient = {
   id: string;
@@ -28,10 +39,11 @@ export type UserHit = { id: string; name: string; email: string | null; pro: boo
 
 export type GrantRow = {
   id: string;
-  kind: "coins" | "pro" | "pro_ended";
+  kind: "coins" | "pro" | "pro_ended" | "gift";
   coins: number | null;
   proDays: number | null;
   proUntil: string | null;
+  gift: { name: string; emoji: string; count: number; points: number } | null;
   note: string | null;
   createdAt: string;
   userId: string | null;
@@ -42,6 +54,8 @@ export type GrantRow = {
 export const GIFT_ERRORS: Record<string, string> = {
   invalid_amount: `Coins must be a whole number from 1 to ${MAX_COINS}.`,
   invalid_days: `Pro must be from 1 to ${MAX_PRO_DAYS} days.`,
+  invalid_gift: "That gift isn't available any more.",
+  invalid_count: `Send from 1 to ${MAX_GIFT_COUNT} gifts at a time.`,
   user_not_active: "This account is suspended or being deleted.",
   already_subscribed:
     "They already pay for Pro through the App Store or Google Play, so days can't be added.",

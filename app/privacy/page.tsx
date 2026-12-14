@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           </nav>
           <h1 className="text-4xl font-semibold tracking-tight">Privacy Policy</h1>
           <p className="mt-2 text-sm text-fg-muted">
-            Last updated: 21 November 2026 · Effective immediately for new users, and from 21
+            Last updated: 24 November 2026 · Effective immediately for new users, and from 24
             December 2026 for existing users
           </p>
         </header>
@@ -51,7 +51,7 @@ export default function PrivacyPage() {
               "We never sell your data, and advertisers never receive it",
               "Payments go through Apple or Google. We never see your card details",
               "Kasala Pro and withdrawals need an ID and selfie check by our partner Didit. We keep only your name, date of birth and document details, never the photos",
-              "Withdrawals are paid by our payout partner Tremendous. We don't collect your bank details",
+              "Withdrawals are paid by bank transfer in Africa. If you withdraw, we keep your bank name, account number and account name. Payouts in other countries are coming soon",
               "You can download your data or delete your account in the App at any time",
             ]} />
           </div>
@@ -118,7 +118,9 @@ export default function PrivacyPage() {
               "Kasala Pro: your plan, whether you're in a free trial, and when it renews or ends",
               "Coin purchases: the product, store and transaction reference. Apple or Google handle payment; we never receive your card details",
               "Your coin and earnings balances and history: purchases, the gifts you send and receive (which gift, for which report, and when), earnings, withdrawals and refunds",
-              "For withdrawals: the payouts we make (amount, date and status), and the name and email address we send to our payout partner Tremendous so it can pay you. We don't collect your bank details: you give Tremendous the details for the payout method you choose",
+              "For withdrawals: the payouts you request (amount, date, status and any transfer reference), with your verified name, your email address and the bank details they were paid to",
+              "If you add a bank account: the bank's name, your account number, the account name, the country, when you added it, and whether our team has confirmed the name. We check the account name against your verified name. We never ask for your card number, PIN, online banking password or BVN",
+              "If our team unlocks your bank account so you can add another: the old account's details, when it was unlocked, by whom and why",
             ]} />
 
             <SubHeading>2.6 Identity verification (Kasala Pro and withdrawals)</SubHeading>
@@ -133,7 +135,8 @@ export default function PrivacyPage() {
             <Bullets items={[
               "Kasala receives and keeps only: the outcome of the check, your full name, date of birth, the type of document and the country that issued it, and the reason if a check is declined",
               "The photos of your document, your selfie and your document number stay with Didit. Kasala never stores them",
-              "We use the verified name as the name on your payouts, and to confirm that Pro members are real adults",
+              "We use the verified name to check that your bank account is in your name, and to confirm that Pro members are real adults",
+              "We use the country that issued your document to decide whether you can be paid by bank transfer",
               "Your verified details are visible to you and to staff who handle payouts and fraud, never to other users",
             ]} />
           </Section>
@@ -146,6 +149,7 @@ export default function PrivacyPage() {
               "Check that Kasala Pro members are real adults, and that payouts go to the right person (identity verification)",
               "Run community features: comments, likes, gifts, family sharing, saved places and missing-person broadcasts. When you receive a gift, we tell you which gift it was",
               "Process Kasala Pro, coin purchases, gifts, earnings and withdrawals, and prevent payment fraud and money laundering",
+              "Pay withdrawals by bank transfer: compare your account name with your verified name automatically when you add it, and have our team check the name the bank shows before sending money. If an account is refused, you can ask a person to review it",
               "Review ad requests, contact advertisers, and show ads to users without Pro. Ads are chosen by your country only, never by your profile or behaviour",
               "Moderate content, investigate reports of abuse, and suspend accounts that break our Terms",
               "Answer support requests and tell you about important changes",
@@ -188,9 +192,15 @@ export default function PrivacyPage() {
                 { label: "RevenueCat", value: "Managing Kasala Pro subscriptions and coin purchases" },
                 { label: "Apple and Google", value: "App distribution, payments, and turning locations into street names on your device" },
                 { label: "Didit", value: "Identity verification for Kasala Pro and withdrawals. It processes the photo of your ID document and your selfie, including your facial features, and keeps them until we ask it to erase them" },
-                { label: "Tremendous", value: "Sending withdrawals of earnings. It receives your name, email address and the payout amount, and handles the payout method you choose under its own privacy policy" },
+                { label: "Tremendous", value: "Not in use at the moment. Payouts outside Africa are planned through Tremendous; when they open it would receive your name, email address and the payout amount, and handle the payout method you choose under its own privacy policy" },
               ]}
             />
+
+            <p>
+              To pay a withdrawal, our team also gives your account name, account number, bank and
+              the amount to the bank we send the transfer from and to your bank. Banks handle this
+              information under their own privacy policies and the law.
+            </p>
 
             <SubHeading>4.3 Advertisers</SubHeading>
             <p>
@@ -220,7 +230,8 @@ export default function PrivacyPage() {
               "Deleting your account: it is deactivated straight away (signed out everywhere, alerts stopped, location sharing ended) and permanently erased after 30 days, unless you restore it by signing back in",
               "After erasure: your profile, photo, devices, family links, saved places, comments, likes and confirmations are deleted. Incident reports you filed stay on the map without your name or phone number",
               "We keep a limited record of an erased account (name, email, phone and account dates) for 12 months, to deal with fraud, disputes and lawful requests, then delete it",
-              "Coin, gift, earnings, purchase and payout records are kept, unlinked from your profile, for as long as tax and anti-money-laundering law requires",
+              "Saved bank account: while your account is open. You can't remove it in the App; ask us to unlock it. Accounts we unlock are kept as a record until your account is erased",
+              "Coin, gift, earnings, purchase and payout records are kept, unlinked from your profile, for as long as tax and anti-money-laundering law requires. Payout records still show who was paid: the name, email address, bank, account number and account name used",
               "Identity checks: we keep the outcome and your verified details while your account is open. When your account is erased, we delete them and ask Didit to erase your document photos and selfie. You can ask us to do this sooner",
               "Location: we keep only your latest position for alerts and family sharing, not a history",
               "Push tokens are removed when you sign out or remove a device",
@@ -285,7 +296,7 @@ export default function PrivacyPage() {
               "Encryption in transit (TLS/HTTPS) and at rest",
               "Row-level access rules so each account can read only what it's allowed to",
               "Staff access limited to what their role needs, with suspended staff locked out",
-              "Payout records, verified identity details and private contact numbers kept in tables only our payout and moderation teams can read",
+              "Payout records and bank details seen only by our administrators, and verified identity details and private contact numbers only by our payout and moderation teams. Other users can't read any of these. The App shows you only the last 4 digits of your account number",
             ]} />
             <p>
               No system is completely secure. If a breach puts your rights at risk, we will tell

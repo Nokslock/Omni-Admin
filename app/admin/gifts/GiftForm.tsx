@@ -7,34 +7,49 @@ import { ProBadge } from "../_components/ProBadge";
 import {
   COIN_PRESETS,
   MAX_COINS,
+  MAX_GIFT_COUNT,
   MAX_PRO_DAYS,
   PRO_PRESETS,
+  type GiftType,
   type Recipient,
   type UserHit,
 } from "../_lib/gifts";
 import { searchUsers, sendGift } from "./actions";
 
-type Kind = "coins" | "pro";
+type Kind = "coins" | "gift" | "pro";
+
+const KIND_LABEL: Record<Kind, string> = {
+  coins: "Kasala Coins",
+  gift: "Withdrawable gift",
+  pro: "Kasala Pro",
+};
 
 export function GiftForm({
   recipient,
   isAdmin,
+  gifts,
 }: {
   recipient: Recipient | null;
   isAdmin: boolean;
+  gifts: GiftType[];
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>("coins");
   const [coins, setCoins] = useState("25");
   const [days, setDays] = useState("30");
+  const [giftId, setGiftId] = useState(gifts[0]?.id ?? "");
+  const [count, setCount] = useState("1");
   const [note, setNote] = useState("");
   const [ask, setAsk] = useState<"send" | "end" | null>(null);
   const [busy, startBusy] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const amount = Number(kind === "coins" ? coins : days);
-  const max = kind === "coins" ? MAX_COINS : MAX_PRO_DAYS;
-  const valid = Number.isInteger(amount) && amount >= 1 && amount <= max;
+  const gift = gifts.find((g) => g.id === giftId) ?? null;
+  const amount = Number(kind === "coins" ? coins : kind === "gift" ? count : days);
+  const max = kind === "coins" ? MAX_COINS : kind === "gift" ? MAX_GIFT_COUNT : MAX_PRO_DAYS;
+  const valid =
+    Number.isInteger(amount) && amount >= 1 && amount <= max && (kind !== "gift" || !!gift);
+  const points = gift ? gift.points * (valid ? amount : 0) : 0;
   const storePro = recipient?.pro && recipient.pro.store !== "kasala";
   const blocked =
     !recipient || recipient.suspended || recipient.deleting || (kind === "pro" && storePro);
@@ -48,7 +63,9 @@ export function GiftForm({
           ? await sendGift({ kind: "end_pro", userId: recipient.id, note })
           : kind === "coins"
             ? await sendGift({ kind: "coins", userId: recipient.id, coins: amount, note })
-            : await sendGift({ kind: "pro", userId: recipient.id, days: amount, note });
+            : kind === "gift"
+              ? await sendGift({ kind: "gift", userId: recipient.id, giftId, count: amount, note })
+              : await sendGift({ kind: "pro", userId: recipient.id, days: amount, note });
       setAsk(null);
       if ("error" in res) {
         setResult({ ok: false, text: res.error });
@@ -63,7 +80,9 @@ export function GiftForm({
   const what =
     kind === "coins"
       ? `${amount} Kasala ${amount === 1 ? "Coin" : "Coins"}`
-      : `${amount} ${amount === 1 ? "day" : "days"} of Kasala Pro`;
+      : kind === "gift"
+        ? `${amount === 1 ? "a" : `${amount} ×`} ${gift?.emoji ?? ""} ${gift?.name ?? "gift"} (${points} points)`
+        : `${amount} ${amount === 1 ? "day" : "days"} of Kasala Pro`;
 
   return (
     <div className="space-y-4">
@@ -80,7 +99,7 @@ export function GiftForm({
       {recipient && (
         <div className="rounded-2xl border border-border bg-bg-card p-5">
           <div className="inline-flex gap-0.5 rounded-xl border border-border bg-bg p-1">
-            {(["coins", "pro"] as const).map((k) => (
+            {(["coins", "gift", "pro"] as const).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -92,11 +111,47 @@ export function GiftForm({
                   kind === k ? "bg-bg-elev text-fg shadow-sm shadow-black/10" : "text-fg-muted hover:text-fg"
                 }`}
               >
-                {k === "coins" ? "Kasala Coins" : "Kasala Pro"}
+                {KIND_LABEL[k]}
               </button>
             ))}
           </div>
 
+          {kind === "gift" ? (
+            <>
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {gifts.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setGiftId(g.id)}
+                    className={`flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition-colors ${
+                      giftId === g.id ? "border-fg bg-bg-elev" : "border-border hover:bg-bg-elev/60"
+                    }`}
+                  >
+                    <span className="text-2xl leading-none">{g.emoji}</span>
+                    <span className="mt-1.5 text-xs font-medium">{g.name}</span>
+                    <span className="text-[11px] text-fg-muted tabular-nums">{g.points} pts</span>
+                  </button>
+                ))}
+              </div>
+              <label className="mt-3 flex items-center gap-2 text-sm text-fg-muted">
+                How many
+                <input
+                  type="number"
+                  min={1}
+                  max={MAX_GIFT_COUNT}
+                  value={count}
+                  onChange={(e) => setCount(e.target.value)}
+                  className="h-9 w-20 rounded-lg border border-border bg-bg px-2.5 text-fg tabular-nums focus:border-fg-muted focus:outline-none"
+                />
+                {valid && gift && (
+                  <span className="text-fg">
+                    = <span className="font-semibold tabular-nums">{points}</span> points
+                  </span>
+                )}
+              </label>
+            </>
+          ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {kind === "coins"
               ? COIN_PRESETS.map((n) => (
@@ -126,11 +181,14 @@ export function GiftForm({
               {kind === "coins" ? "coins" : "days"}
             </label>
           </div>
+          )}
 
           <p className="mt-3 text-xs text-fg-muted">
             {kind === "coins"
               ? "Gifted coins can be spent on gifts in the app but can't be withdrawn as cash."
-              : recipient.pro?.store === "kasala"
+              : kind === "gift"
+                ? "Its full price goes into their earnings (1 coin = 1 point), as if someone gifted it on a report. Withdrawable after the usual hold, once they have Kasala Pro and a verified identity. Earnings can't be spent on gifts."
+                : recipient.pro?.store === "kasala"
                 ? "Days are added on to the gifted Pro they already have."
                 : "Pro starts now and ends by itself. It doesn't renew or charge them."}
           </p>
