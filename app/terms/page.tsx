@@ -29,7 +29,7 @@ export default function TermsPage() {
           </nav>
           <h1 className="text-4xl font-semibold tracking-tight">Terms of Use</h1>
           <p className="mt-2 text-sm text-fg-muted">
-            Last updated: 24 November 2026 · Effective immediately for new users, and from 24
+            Last updated: 14 December 2026 · Effective immediately for new users, and from 24
             December 2026 for existing users
           </p>
         </header>
@@ -356,14 +356,20 @@ export default function TermsPage() {
               reason, we will give you a reasonable chance to withdraw your earnings.
             </p>
 
-            <SubHeading>9.7 Coins given by Kasala</SubHeading>
+            <SubHeading>9.7 Coins, gifts and referral rewards from Kasala</SubHeading>
             <p>
               Coins we give you work like bought coins: they can be spent on gifts but not
-              withdrawn. This includes referral coins: when someone joins with your referral code
-              you get 1 coin, and you get 1 more for each month they are on paid Kasala Pro. Free
-              trials don&rsquo;t count, and the monthly coins stop when they cancel. Referral coins
-              aren&rsquo;t paid for accounts you control or create to collect them, and we can remove
-              coins collected that way.
+              withdrawn. Gifts we send you (such as a Crown) add their full price in points to your
+              earnings, and follow the same rules as other earnings, including the waiting period
+              and withdrawal requirements.
+            </p>
+            <p className="mt-3">
+              Referral rewards are also added to your earnings: when someone joins with your
+              referral code you get 1 point, and you get 1 more for each month they are on paid
+              Kasala Pro. Free trials don&rsquo;t count, and the monthly points stop when they
+              cancel. Referral rewards aren&rsquo;t paid for accounts you control or create to
+              collect them, and we can remove points collected that way, including before they are
+              withdrawn.
             </p>
 
             <SubHeading>9.8 Changes</SubHeading>

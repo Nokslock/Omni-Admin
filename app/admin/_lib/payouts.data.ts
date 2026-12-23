@@ -86,11 +86,12 @@ export async function getPayoutOverview(): Promise<PayoutOverview> {
     userIds.length
       ? supabase.from("users").select("id, name, email, phone, status").in("id", userIds)
       : Promise.resolve({ data: [] as { id: string; name: string; email: string | null; phone: string | null; status: string }[] }),
-    // Tips still inside the hold period: these become cash-out-able day by day.
+    // Gifts and referral rewards still inside the hold period: these become
+    // cash-out-able day by day.
     supabase
       .from("token_ledger")
       .select("user_id, delta, created_at")
-      .eq("kind", "tip_received")
+      .in("kind", ["tip_received", "referral"])
       .gt("created_at", new Date(Date.now() - holdDays * DAY_MS).toISOString())
       .limit(5000),
     accountRows.length

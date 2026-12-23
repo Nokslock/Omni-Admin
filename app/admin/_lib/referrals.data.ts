@@ -55,7 +55,7 @@ export type ReferralOverview = {
   weekly: { weekStart: string; count: number }[];
   activeRate: number;
   proRate: number;
-  /** Referral coins paid out: 1 per sign-up, 1 per paid Pro month. */
+  /** Referral points paid out (to earnings): 1 per sign-up, 1 per paid Pro month. */
   coins: { signup: number; proMonth: number; last30: number; payingNow: number };
 };
 
@@ -168,7 +168,7 @@ export async function getReferralOverview(): Promise<ReferralOverview> {
     if (r.kind === "signup") coins.signup += n;
     else coins.proMonth += n;
     if (within(r.created_at as string, 30)) coins.last30 += n;
-    // A monthly coin in the last ~month means they're still on paid Pro.
+    // A monthly point in the last ~month means they're still on paid Pro.
     if (r.kind === "pro_month" && within(r.created_at as string, 31)) paying.add(r.referred_id as string);
   }
   coins.payingNow = paying.size;
